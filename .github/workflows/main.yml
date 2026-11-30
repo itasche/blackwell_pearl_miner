@@ -13,13 +13,27 @@ jobs:
       - name: Setup MSVC developer environment
         uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Install NVIDIA CUDA Toolkit 12.8.0 (minimal)
-        uses: Jimver/cuda-toolkit@v0.2.29
-        with:
-          cuda: '12.8.0'
-          method: 'local'
-          sub-packages: '["nvcc_12.8", "cudart_12.8", "cuda_cccl_12.8"]'
-          use-github-cache: 'false'
+      - name: Download & Extract CUDA 12.8.0 Redistributables (No Installer)
+        shell: pwsh
+        run: |
+          $cudaDir = "C:\cuda"
+          New-Item -ItemType Directory -Force -Path $cudaDir | Out-Null
+          $manifest = Invoke-RestMethod "https://nvidia.com"
+          $packages = @("cuda_nvcc", "cuda_cudart", "cuda_cccl")
+          foreach ($pkg in $packages) {
+            $relPath = $manifest.$pkg."windows-x86_64".relative_path
+            $url = "https://nvidia.com"
+            Write-Host "Downloading $pkg..."
+            Invoke-WebRequest -Uri $url -OutFile "$env:TEMP\$pkg.zip"
+            Expand-Archive -Path "$env:TEMP\$pkg.zip" -DestinationPath "$env:TEMP\extract" -Force
+            Copy-Item -Path "$env:TEMP\extract\*\*" -Destination $cudaDir -Recurse -Force
+            Remove-Item -Path "$env:TEMP\extract" -Recurse -Force
+          }
+          echo "CUDA_PATH=$cudaDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          echo "$cudaDir\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Verify nvcc
+        run: nvcc --version
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
