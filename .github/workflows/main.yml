@@ -1,0 +1,30 @@
+name: Build BPM for Windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install NVIDIA CUDA Toolkit 12.8 (Blackwell support)
+        uses: Jimver/cuda-toolkit@v0.2.21
+        with:
+          cuda: '12.8.0'
+          method: 'network'
+          sub-packages: '["nvcc_12.8", "cudart_12.8", "cublas_dev_12.8"]'
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Upload bpm.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: bpm-windows-x64
+          path: target/release/bpm.exe
